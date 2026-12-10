@@ -632,22 +632,24 @@ V.pesanan = ['Pesanan', () => A.role === 'admin'
 V.bayar = ['Status Pembayaran', () => `<div class="card"><div class="chips" id="bfc"></div><p class="sub" id="btt" style="margin-top:10px"></p><div id="bh"></div><div id="bl"></div></div>`, 0];
 V.stok = ['Stok Jus', () => `<div class="card"><h2>Update stok</h2><p class="sub">Dua rasa per baris, gulir ke bawah untuk semua jus. Isi jumlah yang tersedia: 0 = habis, kosong = belum diinfo. Pembeli langsung melihatnya beserta waktu pembaruan.</p><div class="sk" id="stl">${S.produk.map(p => `<div class="skc"><span class="tag"><i style="background:${esc(p.warna)}"></i>${esc(p.nama)}${p.aktif ? '' : ' (nonaktif)'}</span><div class="stp"><button type="button" data-sd="-1">−</button><input class="inp" type="number" min="0" inputmode="numeric" placeholder="?" value="${p.stok === null ? '' : p.stok}" data-sn="${esc(p.nama)}"><button type="button" data-sd="1">+</button></div><small class="su" data-su="${esc(p.nama)}"></small></div>`).join('')}</div><button class="btn" id="stsave">Simpan stok</button></div>`, 0];
 
-/* ===== HPP & Margin Bersih (admin) ===== */
-let HP = null, hpDirty = false;
+/* ===== HPP & Margin Bersih (admin) — satu sub-halaman per store ===== */
+let HP = null, hpDirty = false, hpMode = '', hpWarn = 0, hpStore = LS.g('bt_hps') || '';
 const HPD = { ml: 250, qty: 5, harga: 62500, stiker: 641, botol: 1702, bbm: 300, invest: 200 }, HPK = { kiwi: 72500 }; // nilai awal = contoh spreadsheet
-const HPF = { qty: 'Qty (ltr)', harga: 'Harga Sat', stiker: 'Stiker', botol: 'Botol', bbm: 'BBM', invest: 'Invest' };
-function hppBase() { // data tersimpan (sheet HPP) digabung dengan daftar rasa saat ini
-  const sv = {}, saved = S.hpp || []; saved.forEach(r => { sv[String(r.jus).toLowerCase()] = r; });
-  return { ml: saved.length && saved[0].ml > 0 ? saved[0].ml : HPD.ml, rows: S.produk.map(p => {
-    const r = sv[p.nama.toLowerCase()];
-    return r ? { jus: p.nama, qty: r.qty, harga: r.harga, stiker: r.stiker, botol: r.botol, bbm: r.bbm, invest: r.invest }
-             : { jus: p.nama, qty: HPD.qty, harga: HPK[p.nama.toLowerCase()] || HPD.harga, stiker: HPD.stiker, botol: HPD.botol, bbm: HPD.bbm, invest: HPD.invest };
+const HPF = { qty: 'Qty (ltr)', harga: 'Harga Sat', jual: 'Harga Jual', stiker: 'Stiker', botol: 'Botol', bbm: 'BBM', invest: 'Invest' };
+const storeList = () => (S.stores && S.stores.length ? S.stores : ['Store 1']);
+function curStore() { const l = storeList(); if (l.indexOf(hpStore) < 0) hpStore = l[0]; return hpStore; }
+function hppBase() { // data tersimpan milik store aktif + daftar rasa saat ini; Harga Jual kosong -> ikut menu Harga
+  const st = curStore(), saved = (S.hpp || []).filter(r => r.store === st), sv = {}; saved.forEach(r => { sv[String(r.jus).toLowerCase()] = r; });
+  return { store: st, ml: saved.length && saved[0].ml > 0 ? saved[0].ml : HPD.ml, rows: S.produk.map(p => {
+    const r = sv[p.nama.toLowerCase()], jual = r && r.jual !== null && r.jual !== undefined ? r.jual : p.harga;
+    return r ? { jus: p.nama, qty: r.qty, harga: r.harga, jual, stiker: r.stiker, botol: r.botol, bbm: r.bbm, invest: r.invest }
+             : { jus: p.nama, qty: HPD.qty, harga: HPK[p.nama.toLowerCase()] || HPD.harga, jual, stiker: HPD.stiker, botol: HPD.botol, bbm: HPD.bbm, invest: HPD.invest };
   }) };
 }
 function hppCalc() {
   const ml = HP.ml > 0 ? HP.ml : 0;
   return HP.rows.map(r => {
-    const p = S.produk.find(x => x.nama === r.jus), jual = p ? p.harga : 0;
+    const p = S.produk.find(x => x.nama === r.jus), jual = r.jual;
     const jml = ml ? Math.floor(r.qty * 1000 / ml + 1e-9) : 0, jus = jml ? r.harga / jml : 0;
     const hpp = Math.round(jus + r.stiker + r.botol + r.bbm + r.invest), laba = jual - hpp;
     return { jus, jml, hpp, jual, laba, mar: jual ? laba / jual * 100 : 0, tHpp: hpp * jml, tJual: jual * jml, tLaba: laba * jml, warna: p ? p.warna : '#999999' };
@@ -657,55 +659,97 @@ const pct = n => (Math.round(n * 10) / 10).toString().replace('.', ',') + '%';
 const hpIn = (r, f) => f === 'qty'
   ? `<td><input class="hpi hq" data-f="qty" inputmode="decimal" autocomplete="off" aria-label="Qty ${esc(r.jus)}" value="${String(r.qty).replace('.', ',')}"></td>`
   : `<td><input class="hpi rpi" data-f="${f}" inputmode="numeric" autocomplete="off" aria-label="${HPF[f]} ${esc(r.jus)}" value="${fmtN(r[f])}"></td>`;
+const hpDot = jus => { const p = S.produk.find(x => x.nama === jus); return `<i class="dot" style="--c:${esc(hex6(p ? p.warna : ''))}"></i>${esc(jus)}`; };
 function hppT1() { // dibangun sekali; saat mengetik hanya sel hasil yang diperbarui (input tidak ditulis ulang)
-  const dot = c => `<i class="dot" style="--c:${esc(hex6(c))}"></i>`;
-  return `<thead><tr><th class="l c0">Item</th><th>Qty (ltr)</th><th>Harga Sat</th><th>Jml Botol</th><th id="hth">HPP Jus</th><th>Stiker</th><th>Botol</th><th>BBM</th><th>Invest</th><th>Total</th></tr></thead><tbody>${HP.rows.map((r, i) => {
-    const p = S.produk.find(x => x.nama === r.jus);
-    return `<tr data-i="${i}"><td class="l c0">${dot(p ? p.warna : '')}${esc(r.jus)}</td>${hpIn(r, 'qty')}${hpIn(r, 'harga')}<td data-o="jml"></td><td data-o="jus"></td>${hpIn(r, 'stiker')}${hpIn(r, 'botol')}${hpIn(r, 'bbm')}${hpIn(r, 'invest')}<td class="tt" data-o="tot"></td></tr>`;
-  }).join('')}</tbody><tfoot><tr><td class="l c0">TOTAL</td><td></td><td></td><td id="ht1j"></td><td colspan="6"></td></tr></tfoot>`;
+  return `<thead><tr><th class="l c0">Item</th><th>Qty (ltr)</th><th>Harga Sat</th><th>Jml Botol</th><th id="hth">HPP Jus</th><th>Stiker</th><th>Botol</th><th>BBM</th><th>Invest</th><th>Total</th></tr></thead><tbody>${HP.rows.map((r, i) =>
+    `<tr data-i="${i}"><td class="l c0">${hpDot(r.jus)}</td>${hpIn(r, 'qty')}${hpIn(r, 'harga')}<td data-o="jml"></td><td data-o="jus"></td>${hpIn(r, 'stiker')}${hpIn(r, 'botol')}${hpIn(r, 'bbm')}${hpIn(r, 'invest')}<td class="tt" data-o="tot"></td></tr>`).join('')}</tbody><tfoot><tr><td class="l c0">TOTAL</td><td></td><td></td><td id="ht1j"></td><td colspan="6"></td></tr></tfoot>`;
+}
+function hppT2() {
+  return `<thead><tr><th class="l c0">Item</th><th>HPP</th><th>Harga Jual</th><th>Laba per Botol</th><th>Margin</th><th>Jml Botol</th><th>Total HPP</th><th>Total Harga Jual</th><th>Total Laba Bersih</th></tr></thead><tbody>${HP.rows.map((r, i) =>
+    `<tr data-i="${i}"><td class="l c0">${hpDot(r.jus)}</td><td data-o="hpp"></td>${hpIn(r, 'jual')}<td data-o="laba"></td><td data-o="mar"></td><td data-o="jml"></td><td data-o="tH"></td><td data-o="tJ"></td><td class="tt" data-o="tL"></td></tr>`).join('')}</tbody><tfoot><tr><td class="l c0">TOTAL</td><td></td><td></td><td></td><td id="f2m"></td><td id="f2j"></td><td id="f2h"></td><td id="f2d"></td><td id="f2l"></td></tr></tfoot>`;
 }
 function hppUpd() {
   if (!HP || !$('#ht1')) return;
-  const c = hppCalc();
-  $$('#ht1 tbody tr').forEach(tr => {
+  const c = hppCalc(), put = (tr, k, v, neg) => { const e = tr.querySelector('[data-o="' + k + '"]'); if (e) { e.textContent = v; e.classList.toggle('down', !!neg); } };
+  $$('#ht1 tbody tr').forEach(tr => { const x = c[Number(tr.dataset.i)]; if (!x) return; put(tr, 'jml', fmtN(x.jml)); put(tr, 'jus', fmtN(x.jus)); put(tr, 'tot', fmtN(x.hpp)); });
+  $$('#ht2 tbody tr').forEach(tr => {
     const x = c[Number(tr.dataset.i)]; if (!x) return;
-    [['jml', x.jml], ['jus', x.jus], ['tot', x.hpp]].forEach(([k, v]) => { const e = tr.querySelector('[data-o="' + k + '"]'); if (e) e.textContent = fmtN(v); });
+    put(tr, 'hpp', fmtN(x.hpp)); put(tr, 'laba', fmtN(x.laba), x.laba < 0); put(tr, 'mar', pct(x.mar), x.laba < 0); put(tr, 'jml', fmtN(x.jml));
+    put(tr, 'tH', fmtN(x.tHpp)); put(tr, 'tJ', fmtN(x.tJual)); put(tr, 'tL', fmtN(x.tLaba), x.tLaba < 0);
   });
-  const tj = sum(c, x => x.jml), tH = sum(c, x => x.tHpp), tJ = sum(c, x => x.tJual), tL = sum(c, x => x.tLaba);
+  const tj = sum(c, x => x.jml), tH = sum(c, x => x.tHpp), tJ = sum(c, x => x.tJual), tL = sum(c, x => x.tLaba), st = HP.store;
   $('#hth').textContent = 'HPP Jus / ' + fmtN(HP.ml) + ' ml'; $('#ht1j').textContent = fmtN(tj);
-  const cl = v => v < 0 ? ' down' : '';
-  setH($('#ht2'), `<thead><tr><th class="l c0">Item</th><th>HPP</th><th>Harga Jual</th><th>Laba per Botol</th><th>Margin</th><th>Jml Botol</th><th>Total HPP</th><th>Total Harga Jual</th><th>Total Laba Bersih</th></tr></thead><tbody>${c.map((x, i) =>
-    `<tr><td class="l c0"><i class="dot" style="--c:${esc(hex6(x.warna))}"></i>${esc(HP.rows[i].jus)}</td><td>${fmtN(x.hpp)}</td><td>${fmtN(x.jual)}</td><td class="${cl(x.laba)}">${fmtN(x.laba)}</td><td class="${cl(x.laba)}">${pct(x.mar)}</td><td>${fmtN(x.jml)}</td><td>${fmtN(x.tHpp)}</td><td>${fmtN(x.tJual)}</td><td class="tt${cl(x.tLaba)}">${fmtN(x.tLaba)}</td></tr>`).join('')}</tbody><tfoot><tr><td class="l c0">TOTAL</td><td></td><td></td><td></td><td class="${cl(tL)}">${tJ ? pct(tL / tJ * 100) : '-'}</td><td>${fmtN(tj)}</td><td>${fmtN(tH)}</td><td>${fmtN(tJ)}</td><td class="${cl(tL)}">${fmtN(tL)}</td></tr></tfoot>`);
-  setH($('#hk'), kpi('Total HPP', rp(tH), `<em>${fmtN(tj)} botol · ${c.length} rasa</em>`) + kpi('Total harga jual', rp(tJ), '<em>harga dari menu Harga</em>')
+  $('#f2m').textContent = tJ ? pct(tL / tJ * 100) : '-'; $('#f2j').textContent = fmtN(tj); $('#f2h').textContent = fmtN(tH); $('#f2d').textContent = fmtN(tJ); $('#f2l').textContent = fmtN(tL);
+  $('#f2m').classList.toggle('down', tL < 0); $('#f2l').classList.toggle('down', tL < 0);
+  setH($('#hk'), kpi('Total HPP', rp(tH), `<em>${fmtN(tj)} botol · ${c.length} rasa</em>`) + kpi('Total harga jual', rp(tJ), `<em>${esc(st)}</em>`)
     + kpi('Margin bersih', rp(tL), `<em>${tJ ? pct(tL / tJ * 100) + ' dari harga jual' : 'belum ada data'}</em>`, 1)
     + kpi('Laba rata-rata / botol', rp(tj ? tL / tj : 0), `<em>HPP rata-rata ${rp(tj ? tH / tj : 0)}</em>`));
   const sv = $('#hsave'), rs = $('#hreset'); if (sv) sv.disabled = !hpDirty; if (rs) rs.hidden = !hpDirty;
 }
+function hppNav() { // tab sub-halaman per store
+  const l = storeList(), st = curStore();
+  setH($('#hst'), l.map(n => `<button type="button" data-hs="${esc(n)}"${n === st ? ' class="on"' : ''}>${esc(n)}</button>`).join('') + '<button type="button" id="hsadd">+ Store</button>');
+  $('#hsf').hidden = !hpMode; $('#hsdel').hidden = l.length < 2;
+  $('#hstt').textContent = 'HPP per botol · ' + st; $('#hstt2').textContent = 'Harga jual & margin bersih · ' + st;
+}
 function pHpp() {
   if (!$('#ht1')) return;
-  const ae = document.activeElement;
-  if (hpDirty || (ae && ae.closest && ae.closest('#ht1,#hml'))) return hppUpd(); // jangan menimpa ketikan yang belum disimpan
+  const ae = document.activeElement; hppNav();
+  if (hpDirty || (ae && ae.closest && ae.closest('#ht1,#ht2,#hml,#hsf'))) return hppUpd(); // jangan menimpa ketikan yang belum disimpan
   HP = hppBase(); $('#hml').value = fmtN(HP.ml);
-  const t = $('#ht1'); t._h = null; setH(t, hppT1());
-  const ts = (S.hpp || []).map(r => r.update).filter(Boolean).sort();
-  $('#hsub').textContent = ts.length ? 'Terakhir disimpan ' + dtm(ts[ts.length - 1]) + '.' : 'Belum pernah disimpan — nilai awal diambil dari contoh spreadsheet. Sesuaikan, lalu ketuk Simpan HPP.';
+  const t1 = $('#ht1'), t2 = $('#ht2'); t1._h = t2._h = null; setH(t1, hppT1()); setH(t2, hppT2());
+  const ts = (S.hpp || []).filter(r => r.store === HP.store).map(r => r.update).filter(Boolean).sort();
+  $('#hsub').textContent = ts.length ? 'Terakhir disimpan ' + dtm(ts[ts.length - 1]) + '.' : 'Store ini belum pernah disimpan — nilai awal dari contoh spreadsheet, Harga Jual dari menu Harga. Sesuaikan, lalu ketuk Simpan HPP.';
   hppUpd();
 }
+const hpLeave = () => { // ada ketikan yang belum disimpan: ketuk dua kali untuk membuangnya
+  if (!hpDirty || Date.now() - hpWarn < 3500) return true;
+  hpWarn = Date.now(); toast('Perubahan belum disimpan. Ketuk lagi untuk membuangnya.', 1); return false;
+};
 async function hppClick(b) {
+  const d = b.dataset;
+  if (d.hs !== undefined) {
+    if (d.hs === curStore()) return; if (!hpLeave()) return;
+    hpStore = d.hs; LS.s('bt_hps', hpStore); hpDirty = false; hpMode = ''; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); return pHpp();
+  }
+  if (b.id === 'hsadd' || b.id === 'hsren') {
+    hpMode = b.id === 'hsadd' ? 'add' : 'ren'; hppNav();
+    $('#hsl').textContent = hpMode === 'add' ? 'Nama store baru' : 'Nama baru untuk ' + curStore();
+    $('#hsn').value = hpMode === 'ren' ? curStore() : ''; $('#hsn').focus(); return;
+  }
+  if (b.id === 'hsx') { hpMode = ''; return hppNav(); }
+  if (b.id === 'hsok') {
+    const nm = $('#hsn').value.trim().replace(/\s+/g, ' '); if (!nm) return toast('Isi nama store', 1);
+    if (!hpLeave()) return;
+    const add = hpMode === 'add';
+    if (await sub(b, 'api_hppStore', add ? ['tambah', nm] : ['ubah', curStore(), nm], add ? 'Store ' + nm + ' ditambahkan' : 'Nama store diubah')) {
+      hpStore = nm; LS.s('bt_hps', nm); hpDirty = false; hpMode = ''; pHpp();
+    }
+    return;
+  }
+  if (b.id === 'hsdel') {
+    if (arm(b)) return; if (!hpLeave()) return;
+    const nm = curStore();
+    if (await sub(b, 'api_hppStore', ['hapus', nm], 'Store ' + nm + ' dihapus')) { hpStore = ''; hpDirty = false; hpMode = ''; pHpp(); }
+    b.textContent = 'Hapus store'; b.classList.remove('arm'); return;
+  }
   if (b.id === 'hreset') { hpDirty = false; return pHpp(); }
   if (b.id === 'hsave') {
     if (!HP) return;
     if (!(HP.ml > 0)) return toast('Ukuran botol (ml) harus lebih dari 0', 1);
-    if (await sub(b, 'api_hppSimpan', [{ ml: HP.ml, rows: HP.rows.map(r => ({ ...r })) }], 'HPP disimpan')) { hpDirty = false; pHpp(); }
+    if (await sub(b, 'api_hppSimpan', [{ store: HP.store, ml: HP.ml, rows: HP.rows.map(r => ({ ...r })) }], 'HPP ' + HP.store + ' disimpan')) { hpDirty = false; pHpp(); }
     else hppUpd();
   }
 }
-V.hpp = ['HPP & Margin Bersih', () => { hpDirty = false; HP = null; return `<div class="g4" id="hk"></div>
-<div class="card"><h2>HPP per botol</h2><p class="sub" id="hsub"></p>
+V.hpp = ['HPP & Margin Bersih', () => { hpDirty = false; hpMode = ''; HP = null; return `<div class="period" id="hst"></div>
+<div class="acts"><button type="button" class="mb" id="hsren">Ubah nama store</button><button type="button" class="mb" id="hsdel">Hapus store</button></div>
+<div class="card" id="hsf" hidden><label class="f" for="hsn" id="hsl" style="margin-top:0">Nama store</label><input class="inp" id="hsn" maxlength="30" autocomplete="off" placeholder="mis. Store Rungkut"><div class="acts"><button type="button" class="btn sm" id="hsok">Simpan</button><button type="button" class="mb" id="hsx">Batal</button></div></div>
+<div class="g4" id="hk"></div>
+<div class="card"><h2 id="hstt">HPP per botol</h2><p class="sub" id="hsub"></p>
 <label class="f" for="hml" style="margin-top:4px">Ukuran botol (ml)</label><input class="inp rpi" id="hml" type="text" inputmode="numeric" autocomplete="off" style="max-width:160px">
 <div class="tw"><table class="tbl" id="ht1"></table></div>
 <p class="hint">Jml Botol = Qty (ltr) × 1.000 ÷ ukuran (ml). HPP Jus = Harga Sat ÷ Jml Botol (harga beli untuk seluruh Qty, mis. Rp72.500 untuk 5 ltr = 20 botol). Total = HPP Jus + Stiker + Botol + BBM + Invest. Geser tabel ke samping untuk melihat semua kolom.</p></div>
-<div class="card"><h2>Harga jual &amp; margin bersih</h2><p class="sub">Harga jual mengikuti menu Harga. Laba per botol = Harga Jual − HPP; total dihitung dari Jml Botol.</p>
+<div class="card"><h2 id="hstt2">Harga jual &amp; margin bersih</h2><p class="sub">Isi Harga Jual manual untuk store ini. Laba per botol = Harga Jual − HPP; total dihitung dari Jml Botol.</p>
 <div class="tw"><table class="tbl" id="ht2"></table></div></div>
 <button class="btn" id="hsave" disabled>Simpan HPP</button><button class="btn gh" id="hreset" hidden>Batalkan perubahan</button>`; }, 0];
 
@@ -996,12 +1040,12 @@ $('#view').addEventListener('input', e => { const w = e.target.closest && e.targ
 })();
 $('#period').onclick = e => { const b = e.target.closest('button'); if (b) { period = b.dataset.p; paint(); } };
 $('#out').onclick = () => A.role === 'admin' ? logout('') : showLogin();
-$('#view').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'snm') $('#scari').click(); });
+$('#view').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'snm') $('#scari').click(); if (e.key === 'Enter' && e.target.id === 'hsn') $('#hsok').click(); });
 $('#rf').onclick = () => refresh(true);
 async function refresh(manual) {
   if (pend && !manual) return; // jangan menimpa perubahan yang sedang disimpan
   const r = $('#rf'); r.classList.add('spin');
-  try { S = A.role === 'admin' ? await call('api_getData') : await call('pub_getData', qNama); saveS(); if (S.role && S.role !== A.role) { A.role = S.role; start(); } else paint(); if (A.role === 'admin' && (S.ver || 0) < 10) toast('Backend Apps Script belum versi terbaru. Deploy > Manage deployments > New version.', 1); else if (manual) toast('Data diperbarui'); } catch (e) { if (manual) toast(e.message, 1); }
+  try { S = A.role === 'admin' ? await call('api_getData') : await call('pub_getData', qNama); saveS(); if (S.role && S.role !== A.role) { A.role = S.role; start(); } else paint(); if (A.role === 'admin' && (S.ver || 0) < 11) toast('Backend Apps Script belum versi terbaru. Deploy > Manage deployments > New version.', 1); else if (manual) toast('Data diperbarui'); } catch (e) { if (manual) toast(e.message, 1); }
   r.classList.remove('spin');
 }
 const NAVL = { ringkasan: 'Ringkasan', pengeluaran: 'Biaya', riwayat: 'Riwayat', tren: 'Tren', harga: 'Harga', pesan: 'Pesan', pesanan: 'Pesanan', bayar: 'Status Pembayaran', stok: 'Stok', hpp: 'HPP &amp; Margin' };
