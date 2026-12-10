@@ -179,7 +179,7 @@ body.adm #toast{bottom:calc(150px + var(--sb))}
 @media(min-width:760px){.g5{grid-template-columns:repeat(5,1fr)}.g5>:nth-child(5){grid-column:auto}}
 #nav.adm button{line-height:1.15;text-align:center}
 .th,.tr,.tb{display:grid;grid-template-columns:var(--cols);gap:6px 8px;align-items:center}
-.cols3{--cols:minmax(0,1fr) 110px 64px}
+.cols3{--cols:minmax(0,1fr) 122px 64px}
 .cols4{--cols:96px minmax(0,1fr) 76px 100px}
 .cols5{--cols:96px minmax(0,1fr) 76px 100px 150px}
 .th{position:sticky;top:var(--st);z-index:5;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:5px 13px 5px 17px;margin:6px 0 2px;font-size:12px;font-weight:600;color:var(--mu)}
@@ -202,12 +202,30 @@ select.bs.no{background-color:#fde8ec;border-color:#f0a9b6;color:#a3112b}
 .tb b{display:block;font-weight:600}.tb small{color:var(--mu);word-break:break-word}
 .tb .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.tb .a{text-align:right}
 @media(max-width:560px){
-.cols3{--cols:minmax(0,1fr) 92px 58px}
+.cols3{--cols:minmax(0,1fr) 104px 58px}
 .cols4{--cols:60px minmax(0,1fr) 52px 64px}
 .cols5{--cols:60px minmax(0,1fr) 52px 64px}
 .th.cols5 .c5{grid-column:1/-1;justify-content:flex-end}
 .tr.cols5 .c5{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:flex-end;gap:8px}
 }
+
+/* ===== HPP & Margin Bersih ===== */
+.tw{overflow-x:auto;margin:8px -6px 0;padding:0 6px 6px;-webkit-overflow-scrolling:touch}
+.tbl{border-collapse:separate;border-spacing:0;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
+.tbl th,.tbl td{padding:7px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid #eef2ec}
+.tbl th{background:var(--soft);color:var(--mu);font-size:12px;font-weight:600;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.tbl th:first-child{border-left:1px solid var(--line);border-radius:10px 0 0 10px}
+.tbl th:last-child{border-right:1px solid var(--line);border-radius:0 10px 10px 0}
+.tbl .l{text-align:left}
+.tbl .c0{position:sticky;left:0;z-index:2;background:#fff;font-weight:600;box-shadow:6px 0 6px -6px #14211a1f}
+.tbl th.c0{background:var(--soft);z-index:3}
+.tbl tfoot td{font-weight:700;background:var(--soft);border-top:1px solid var(--line);border-bottom:0}
+.tbl tfoot td:first-child{border-radius:10px 0 0 10px}.tbl tfoot td:last-child{border-radius:0 10px 10px 0}
+.tbl td.tt{font-weight:700}
+.tbl .dot{margin-right:7px}
+.hpi{width:98px;text-align:right;padding:7px 9px;border:1.5px solid var(--line);border-radius:8px;background:var(--soft);font-size:16px;font-variant-numeric:tabular-nums}
+.hpi.hq{width:66px}
+.hpi:focus{outline:0;border-color:var(--l2);background:#fff}
 </style>
 </head>
 <body>
@@ -238,7 +256,20 @@ select.bs.no{background-color:#fde8ec;border-color:#f0a9b6;color:#a3112b}
 const API = 'https://script.google.com/macros/s/AKfycbz3v80o7al48LmT2esZ8hfRl_UAeyzQ39-XVJL1o5f929CXD5q1Oe1caaE_kIgtx4Bv/exec';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
-const rp = n => (n < 0 ? '-Rp' : 'Rp') + Math.abs(Math.round(n)).toLocaleString('id-ID');
+/* ===== Format angka: pemisah ribuan titik (222222 -> 222.222) ===== */
+const fmtN = n => (n < 0 ? '-' : '') + String(Math.round(Math.abs(Number(n) || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const numOf = s => Number(String(s == null ? '' : s).replace(/\D/g, '')) || 0;               // "222.222" -> 222222
+const decOf = s => Number(String(s == null ? '' : s).replace(',', '.').replace(/[^0-9.]/g, '')) || 0; // "2,5" -> 2.5
+const rp = n => (n < 0 ? '-Rp' : 'Rp') + fmtN(Math.abs(n));
+function fmtInp(el) { // input bertanda class "rpi": titik ribuan otomatis saat mengetik, kursor tidak loncat
+  const raw = el.value, pos = el.selectionStart == null ? raw.length : el.selectionStart;
+  const before = raw.slice(0, pos).replace(/\D/g, '').length;
+  const d = raw.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 12), out = d.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  if (out === raw) return;
+  el.value = out;
+  let i = 0, c = 0; if (before > 0) { for (; i < out.length; i++) { if (/\d/.test(out[i])) c++; if (c === before) { i++; break; } } }
+  try { el.setSelectionRange(i, i); } catch (e) {}
+}
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pad = n => String(n).padStart(2, '0'), ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const today = () => ymd(new Date());
@@ -254,7 +285,7 @@ let QRU_ = ''; const QRU = () => { if (QRU_) return QRU_; try { const s = atob(Q
 const nTel = t => { if (t === null || t === undefined) return ''; const raw = String(t).trim(); let d = raw.replace(/\D/g, ''); if (!d) return ''; if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('62')) return '+' + d; if (raw.startsWith('+') || raw.startsWith('00')) return '+' + d; if (d.startsWith('0')) return '+62' + d.slice(1); return '+62' + d; };
 const nMet = m => m === 'Transfer' ? 'QRIS' : m;
 const normD = d => { if (d) { (d.pemasukan || []).forEach(r => { r.metode = nMet(r.metode); }); (d.pesanan || []).forEach(r => { r.metode = nMet(r.metode); r.telp = nTel(r.telp); }); } return d; };
-const ADMV = ['ringkasan', 'pemasukan', 'pengeluaran', 'riwayat', 'tren', 'harga', 'stok'];
+const ADMV = ['ringkasan', 'pemasukan', 'pengeluaran', 'riwayat', 'tren', 'harga', 'stok', 'hpp'];
 
 /* ===== API ke Apps Script (text/plain = tanpa preflight CORS) ===== */
 async function call(fn, ...a) {
@@ -392,14 +423,14 @@ function chart(id, cfg) {
 const killCh = () => { Object.values(CH).forEach(c => c.destroy()); for (const k in CH) delete CH[k]; };
 
 /* ===== Tampilan ===== */
-const ICON = { ringkasan: '<path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/>', pemasukan: '<path d="M12 3v13m0 0l-5-5m5 5l5-5M4 21h16"/>', pengeluaran: '<path d="M12 17V4m0 0L7 9m5-5l5 5M4 21h16"/>', riwayat: '<path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8m0-4v4h4M12 7v5l3 2"/>', tren: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>', harga: '<path d="M3 12V4h8l10 10-8 8z"/><path d="M7.5 7.5h.01"/>', pesan: '<path d="M5 8h14l-1.6 11a2 2 0 01-2 1.7H8.6a2 2 0 01-2-1.7zM9 8l1-5h4"/>', pesanan: '<path d="M9 5h11M9 12h11M9 19h11M4 5h.01M4 12h.01M4 19h.01"/>', bayar: '<path d="M12 3a9 9 0 100 18 9 9 0 000-18z"/><path d="M8 12.5l3 3 5-6"/>', stok: '<path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>' };
+const ICON = { ringkasan: '<path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/>', pemasukan: '<path d="M12 3v13m0 0l-5-5m5 5l5-5M4 21h16"/>', pengeluaran: '<path d="M12 17V4m0 0L7 9m5-5l5 5M4 21h16"/>', riwayat: '<path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8m0-4v4h4M12 7v5l3 2"/>', tren: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>', harga: '<path d="M3 12V4h8l10 10-8 8z"/><path d="M7.5 7.5h.01"/>', pesan: '<path d="M5 8h14l-1.6 11a2 2 0 01-2 1.7H8.6a2 2 0 01-2-1.7zM9 8l1-5h4"/>', pesanan: '<path d="M9 5h11M9 12h11M9 19h11M4 5h.01M4 12h.01M4 19h.01"/>', bayar: '<path d="M12 3a9 9 0 100 18 9 9 0 000-18z"/><path d="M8 12.5l3 3 5-6"/>', stok: '<path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>', hpp: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>' };
 const hex6 = c => /^#[0-9a-fA-F]{6}$/.test(c) ? c : '#999999';
 const LQ = {};
 const V = {
   ringkasan: ['Ringkasan', `<div id="pbn"></div><div class="rack" id="rack"></div><div class="g4 g5" id="kpi"></div><div id="paid"></div><div class="card"><h2>Pemasukan vs pengeluaran</h2><p class="sub" id="rg"></p><div class="cb"><canvas id="cTren"></canvas></div></div><div class="card"><h2>Aktivitas terbaru</h2><ul class="feed" id="feed"></ul></div><div class="card"><h2>Pengeluaran per kategori</h2><div id="bars"></div></div><div class="card"><h2>Metode pembayaran</h2><div class="cb sm"><canvas id="cMet"></canvas></div></div>`, 1],
-  pengeluaran: ['Pengeluaran', () => `<div class="card"><h2>Pengeluaran baru</h2><p class="sub">Catat biaya agar laba bersih akurat.</p><label class="f">Kategori</label><select class="inp" id="kat">${KAT.map(k => `<option>${k}</option>`).join('')}</select><label class="f">Keterangan</label><input class="inp" id="ket"><div class="row"><div><label class="f">Jumlah (Rp)</label><input class="inp" id="jml" type="number" min="0" inputmode="numeric"></div><div><label class="f">Tanggal</label><input class="inp" id="tgl" type="date" value="${today()}"></div></div><button class="btn red" id="save">Simpan pengeluaran</button></div><div class="card"><h2>Pengeluaran terakhir</h2><p class="sub" id="tt"></p><div class="th cols3"><span>Kategori &amp; Keterangan</span><span class="r">Jumlah</span><span class="r">Aksi</span></div><div id="tl"></div></div>`, 0],
+  pengeluaran: ['Pengeluaran', () => `<div class="card"><h2>Pengeluaran baru</h2><p class="sub">Catat biaya agar laba bersih akurat.</p><label class="f">Kategori</label><select class="inp" id="kat">${KAT.map(k => `<option>${k}</option>`).join('')}</select><label class="f">Keterangan</label><input class="inp" id="ket"><div class="row"><div><label class="f">Jumlah (Rp)</label><input class="inp rpi" id="jml" type="text" inputmode="numeric" autocomplete="off" placeholder="0"></div><div><label class="f">Tanggal</label><input class="inp" id="tgl" type="date" value="${today()}"></div></div><button class="btn red" id="save">Simpan pengeluaran</button></div><div class="card"><h2>Pengeluaran terakhir</h2><p class="sub" id="tt"></p><div class="th cols3"><span>Kategori &amp; Keterangan</span><span class="r">Jumlah</span><span class="r">Aksi</span></div><div id="tl"></div></div>`, 0],
   riwayat: ['Riwayat', () => `<div class="card"><div class="fl"><input class="inp" id="fq" placeholder="Cari catatan / metode…"><select class="inp" id="fj"><option value="">Semua rasa</option>${S.produk.map(p => `<option>${esc(p.nama)}</option>`).join('')}</select><input class="inp" id="ff" type="date" title="Dari"><input class="inp" id="ft" type="date" title="Sampai"></div><p class="sub" id="tt"></p><ul class="feed" id="tl"></ul></div>`, 0],
-  harga: ['Harga Jus', () => `<div class="card"><h2>Harga default per rasa</h2><p class="sub">Dipakai otomatis di menu Pesan dan grafik. Ubah harga atau warna, lalu ketuk Simpan.</p>${S.produk.map(p => `<div class="pr"><span class="tag"><i style="background:${esc(p.warna)}"></i>${esc(p.nama)}</span><input class="inp" type="number" min="0" inputmode="numeric" value="${p.harga}" data-n="${esc(p.nama)}"><input type="color" value="${hex6(p.warna)}" data-c="${esc(p.nama)}"><button class="btn sm" data-s="${esc(p.nama)}">Simpan</button><button class="del" data-p="${esc(p.nama)}">Hapus</button></div>`).join('')}</div><div class="card"><h2>Rasa baru</h2><p class="sub">Otomatis masuk di bawah rasa terakhir.</p><div class="pr"><input class="inp" id="nn" placeholder="mis. Lemon"><input class="inp" id="nh" type="number" min="0" inputmode="numeric" placeholder="Harga"><input type="color" id="nc" value="#ffd500"><button class="btn sm" id="addP">+ Tambah</button></div></div>`, 0],
+  harga: ['Harga Jus', () => `<div class="card"><h2>Harga default per rasa</h2><p class="sub">Dipakai otomatis di menu Pesan dan grafik. Ubah harga atau warna, lalu ketuk Simpan.</p>${S.produk.map(p => `<div class="pr"><span class="tag"><i style="background:${esc(p.warna)}"></i>${esc(p.nama)}</span><input class="inp rpi" type="text" inputmode="numeric" autocomplete="off" value="${fmtN(p.harga)}" data-n="${esc(p.nama)}"><input type="color" value="${hex6(p.warna)}" data-c="${esc(p.nama)}"><button class="btn sm" data-s="${esc(p.nama)}">Simpan</button><button class="del" data-p="${esc(p.nama)}">Hapus</button></div>`).join('')}</div><div class="card"><h2>Rasa baru</h2><p class="sub">Otomatis masuk di bawah rasa terakhir.</p><div class="pr"><input class="inp" id="nn" placeholder="mis. Lemon"><input class="inp rpi" id="nh" type="text" inputmode="numeric" autocomplete="off" placeholder="Harga"><input type="color" id="nc" value="#ffd500"><button class="btn sm" id="addP">+ Tambah</button></div></div>`, 0],
   tren: ['Tren Harian', `<div class="g4" id="kpi"></div><div class="card"><h2>Pemasukan, pengeluaran, laba</h2><p class="sub">Garis laba di bawah nol berarti hari itu rugi.</p><div class="cb"><canvas id="cT1"></canvas></div></div><div class="card"><h2>Botol terjual per rasa</h2><p class="sub">Rasa yang menggerakkan penjualan tiap hari</p><div class="cb"><canvas id="cT2"></canvas></div></div>`, 1]
 };
 /* ===== PEMESANAN (pembeli & admin) ===== */
@@ -479,7 +510,7 @@ function pUpd() {
   if (pi.dataset.h !== ph) { pi.innerHTML = ph; pi.dataset.h = ph; }
 }
 
-const bRow = (n, v) => `<div class="bli"><input class="bn" maxlength="40" placeholder="Nama biaya" value="${esc(n)}"><input class="bv" type="number" inputmode="numeric" min="0" step="500" placeholder="0" value="${v || ''}"><button type="button" class="bx" data-bx="1" aria-label="Hapus biaya">×</button></div>`;
+const bRow = (n, v) => `<div class="bli"><input class="bn" maxlength="40" placeholder="Nama biaya" value="${esc(n)}"><input class="bv rpi" type="text" inputmode="numeric" autocomplete="off" placeholder="0" value="${v ? fmtN(v) : ''}"><button type="button" class="bx" data-bx="1" aria-label="Hapus biaya">×</button></div>`;
 function feeHtml(o, adm, wait) { // biaya lain-lain: admin bisa tambah/ubah/hapus baris selama Menunggu
   if (adm && wait) return `<div class="blw" data-g="${esc(o.grup)}" data-sub="${o.total - o.biaya}"><div class="bll">${(o.bl || []).map(x => bRow(x.n, x.v)).join('')}</div><div class="acts"><button type="button" class="mb" data-ba="Ongkir">+ Ongkir</button><button type="button" class="mb" data-ba="Packing">+ Packing</button><button type="button" class="mb" data-ba="">+ Lainnya</button></div></div>`;
   return (o.bl || []).map(x => `<div class="it" style="padding:2px 2px"><span>${esc(x.n)}</span><span>${rp(x.v)}</span></div>`).join('');
@@ -601,10 +632,87 @@ V.pesanan = ['Pesanan', () => A.role === 'admin'
 V.bayar = ['Status Pembayaran', () => `<div class="card"><div class="chips" id="bfc"></div><p class="sub" id="btt" style="margin-top:10px"></p><div id="bh"></div><div id="bl"></div></div>`, 0];
 V.stok = ['Stok Jus', () => `<div class="card"><h2>Update stok</h2><p class="sub">Dua rasa per baris, gulir ke bawah untuk semua jus. Isi jumlah yang tersedia: 0 = habis, kosong = belum diinfo. Pembeli langsung melihatnya beserta waktu pembaruan.</p><div class="sk" id="stl">${S.produk.map(p => `<div class="skc"><span class="tag"><i style="background:${esc(p.warna)}"></i>${esc(p.nama)}${p.aktif ? '' : ' (nonaktif)'}</span><div class="stp"><button type="button" data-sd="-1">−</button><input class="inp" type="number" min="0" inputmode="numeric" placeholder="?" value="${p.stok === null ? '' : p.stok}" data-sn="${esc(p.nama)}"><button type="button" data-sd="1">+</button></div><small class="su" data-su="${esc(p.nama)}"></small></div>`).join('')}</div><button class="btn" id="stsave">Simpan stok</button></div>`, 0];
 
+/* ===== HPP & Margin Bersih (admin) ===== */
+let HP = null, hpDirty = false;
+const HPD = { ml: 250, qty: 5, harga: 62500, stiker: 641, botol: 1702, bbm: 300, invest: 200 }, HPK = { kiwi: 72500 }; // nilai awal = contoh spreadsheet
+const HPF = { qty: 'Qty (ltr)', harga: 'Harga Sat', stiker: 'Stiker', botol: 'Botol', bbm: 'BBM', invest: 'Invest' };
+function hppBase() { // data tersimpan (sheet HPP) digabung dengan daftar rasa saat ini
+  const sv = {}, saved = S.hpp || []; saved.forEach(r => { sv[String(r.jus).toLowerCase()] = r; });
+  return { ml: saved.length && saved[0].ml > 0 ? saved[0].ml : HPD.ml, rows: S.produk.map(p => {
+    const r = sv[p.nama.toLowerCase()];
+    return r ? { jus: p.nama, qty: r.qty, harga: r.harga, stiker: r.stiker, botol: r.botol, bbm: r.bbm, invest: r.invest }
+             : { jus: p.nama, qty: HPD.qty, harga: HPK[p.nama.toLowerCase()] || HPD.harga, stiker: HPD.stiker, botol: HPD.botol, bbm: HPD.bbm, invest: HPD.invest };
+  }) };
+}
+function hppCalc() {
+  const ml = HP.ml > 0 ? HP.ml : 0;
+  return HP.rows.map(r => {
+    const p = S.produk.find(x => x.nama === r.jus), jual = p ? p.harga : 0;
+    const jml = ml ? Math.floor(r.qty * 1000 / ml + 1e-9) : 0, jus = jml ? r.harga / jml : 0;
+    const hpp = Math.round(jus + r.stiker + r.botol + r.bbm + r.invest), laba = jual - hpp;
+    return { jus, jml, hpp, jual, laba, mar: jual ? laba / jual * 100 : 0, tHpp: hpp * jml, tJual: jual * jml, tLaba: laba * jml, warna: p ? p.warna : '#999999' };
+  });
+}
+const pct = n => (Math.round(n * 10) / 10).toString().replace('.', ',') + '%';
+const hpIn = (r, f) => f === 'qty'
+  ? `<td><input class="hpi hq" data-f="qty" inputmode="decimal" autocomplete="off" aria-label="Qty ${esc(r.jus)}" value="${String(r.qty).replace('.', ',')}"></td>`
+  : `<td><input class="hpi rpi" data-f="${f}" inputmode="numeric" autocomplete="off" aria-label="${HPF[f]} ${esc(r.jus)}" value="${fmtN(r[f])}"></td>`;
+function hppT1() { // dibangun sekali; saat mengetik hanya sel hasil yang diperbarui (input tidak ditulis ulang)
+  const dot = c => `<i class="dot" style="--c:${esc(hex6(c))}"></i>`;
+  return `<thead><tr><th class="l c0">Item</th><th>Qty (ltr)</th><th>Harga Sat</th><th>Jml Botol</th><th id="hth">HPP Jus</th><th>Stiker</th><th>Botol</th><th>BBM</th><th>Invest</th><th>Total</th></tr></thead><tbody>${HP.rows.map((r, i) => {
+    const p = S.produk.find(x => x.nama === r.jus);
+    return `<tr data-i="${i}"><td class="l c0">${dot(p ? p.warna : '')}${esc(r.jus)}</td>${hpIn(r, 'qty')}${hpIn(r, 'harga')}<td data-o="jml"></td><td data-o="jus"></td>${hpIn(r, 'stiker')}${hpIn(r, 'botol')}${hpIn(r, 'bbm')}${hpIn(r, 'invest')}<td class="tt" data-o="tot"></td></tr>`;
+  }).join('')}</tbody><tfoot><tr><td class="l c0">TOTAL</td><td></td><td></td><td id="ht1j"></td><td colspan="6"></td></tr></tfoot>`;
+}
+function hppUpd() {
+  if (!HP || !$('#ht1')) return;
+  const c = hppCalc();
+  $$('#ht1 tbody tr').forEach(tr => {
+    const x = c[Number(tr.dataset.i)]; if (!x) return;
+    [['jml', x.jml], ['jus', x.jus], ['tot', x.hpp]].forEach(([k, v]) => { const e = tr.querySelector('[data-o="' + k + '"]'); if (e) e.textContent = fmtN(v); });
+  });
+  const tj = sum(c, x => x.jml), tH = sum(c, x => x.tHpp), tJ = sum(c, x => x.tJual), tL = sum(c, x => x.tLaba);
+  $('#hth').textContent = 'HPP Jus / ' + fmtN(HP.ml) + ' ml'; $('#ht1j').textContent = fmtN(tj);
+  const cl = v => v < 0 ? ' down' : '';
+  setH($('#ht2'), `<thead><tr><th class="l c0">Item</th><th>HPP</th><th>Harga Jual</th><th>Laba per Botol</th><th>Margin</th><th>Jml Botol</th><th>Total HPP</th><th>Total Harga Jual</th><th>Total Laba Bersih</th></tr></thead><tbody>${c.map((x, i) =>
+    `<tr><td class="l c0"><i class="dot" style="--c:${esc(hex6(x.warna))}"></i>${esc(HP.rows[i].jus)}</td><td>${fmtN(x.hpp)}</td><td>${fmtN(x.jual)}</td><td class="${cl(x.laba)}">${fmtN(x.laba)}</td><td class="${cl(x.laba)}">${pct(x.mar)}</td><td>${fmtN(x.jml)}</td><td>${fmtN(x.tHpp)}</td><td>${fmtN(x.tJual)}</td><td class="tt${cl(x.tLaba)}">${fmtN(x.tLaba)}</td></tr>`).join('')}</tbody><tfoot><tr><td class="l c0">TOTAL</td><td></td><td></td><td></td><td class="${cl(tL)}">${tJ ? pct(tL / tJ * 100) : '-'}</td><td>${fmtN(tj)}</td><td>${fmtN(tH)}</td><td>${fmtN(tJ)}</td><td class="${cl(tL)}">${fmtN(tL)}</td></tr></tfoot>`);
+  setH($('#hk'), kpi('Total HPP', rp(tH), `<em>${fmtN(tj)} botol · ${c.length} rasa</em>`) + kpi('Total harga jual', rp(tJ), '<em>harga dari menu Harga</em>')
+    + kpi('Margin bersih', rp(tL), `<em>${tJ ? pct(tL / tJ * 100) + ' dari harga jual' : 'belum ada data'}</em>`, 1)
+    + kpi('Laba rata-rata / botol', rp(tj ? tL / tj : 0), `<em>HPP rata-rata ${rp(tj ? tH / tj : 0)}</em>`));
+  const sv = $('#hsave'), rs = $('#hreset'); if (sv) sv.disabled = !hpDirty; if (rs) rs.hidden = !hpDirty;
+}
+function pHpp() {
+  if (!$('#ht1')) return;
+  const ae = document.activeElement;
+  if (hpDirty || (ae && ae.closest && ae.closest('#ht1,#hml'))) return hppUpd(); // jangan menimpa ketikan yang belum disimpan
+  HP = hppBase(); $('#hml').value = fmtN(HP.ml);
+  const t = $('#ht1'); t._h = null; setH(t, hppT1());
+  const ts = (S.hpp || []).map(r => r.update).filter(Boolean).sort();
+  $('#hsub').textContent = ts.length ? 'Terakhir disimpan ' + dtm(ts[ts.length - 1]) + '.' : 'Belum pernah disimpan — nilai awal diambil dari contoh spreadsheet. Sesuaikan, lalu ketuk Simpan HPP.';
+  hppUpd();
+}
+async function hppClick(b) {
+  if (b.id === 'hreset') { hpDirty = false; return pHpp(); }
+  if (b.id === 'hsave') {
+    if (!HP) return;
+    if (!(HP.ml > 0)) return toast('Ukuran botol (ml) harus lebih dari 0', 1);
+    if (await sub(b, 'api_hppSimpan', [{ ml: HP.ml, rows: HP.rows.map(r => ({ ...r })) }], 'HPP disimpan')) { hpDirty = false; pHpp(); }
+    else hppUpd();
+  }
+}
+V.hpp = ['HPP & Margin Bersih', () => { hpDirty = false; HP = null; return `<div class="g4" id="hk"></div>
+<div class="card"><h2>HPP per botol</h2><p class="sub" id="hsub"></p>
+<label class="f" for="hml" style="margin-top:4px">Ukuran botol (ml)</label><input class="inp rpi" id="hml" type="text" inputmode="numeric" autocomplete="off" style="max-width:160px">
+<div class="tw"><table class="tbl" id="ht1"></table></div>
+<p class="hint">Jml Botol = Qty (ltr) × 1.000 ÷ ukuran (ml). HPP Jus = Harga Sat ÷ Jml Botol (harga beli untuk seluruh Qty, mis. Rp72.500 untuk 5 ltr = 20 botol). Total = HPP Jus + Stiker + Botol + BBM + Invest. Geser tabel ke samping untuk melihat semua kolom.</p></div>
+<div class="card"><h2>Harga jual &amp; margin bersih</h2><p class="sub">Harga jual mengikuti menu Harga. Laba per botol = Harga Jual − HPP; total dihitung dari Jml Botol.</p>
+<div class="tw"><table class="tbl" id="ht2"></table></div></div>
+<button class="btn" id="hsave" disabled>Simpan HPP</button><button class="btn gh" id="hreset" hidden>Batalkan perubahan</button>`; }, 0];
+
 /* ===== Recipt JPEG (admin) ===== */
 const LOGO = 'https://lh3.googleusercontent.com/d/1HWOv0ozL_wmo7z8rm45eTB0n3J6nbUfM', MON = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const fT = s => s.slice(8, 10) + ' ' + MON[Number(s.slice(5, 7)) - 1] + ' ' + s.slice(0, 4), fDT = s => fT(s) + ' ' + s.slice(11, 16).replace(':', '.');
-const rpS = n => 'Rp ' + Math.round(n).toLocaleString('id-ID');
+const rpS = n => 'Rp ' + fmtN(n);
 const waNum = t => nTel(t).replace(/\D/g, '');
 let rcLg = null, rcB = null, rcU = '', rcN = '';
 let rcLgT = 0;
@@ -755,7 +863,7 @@ function go(v) {
   const m = V[v]; $('#title').textContent = v === 'pesanan' && A.role !== 'admin' ? 'Status Pesanan' : m[0]; $('#period').hidden = !m[2];
   $('#view').innerHTML = typeof m[1] === 'function' ? m[1]() : m[1]; paint(); scrollTo(0, 0);
 }
-const paint = () => { $$('#period button').forEach(b => b.classList.toggle('on', b.dataset.p === period)); ({ ringkasan: pR, pengeluaran: pE, riwayat: pH, tren: pT, harga: () => {}, pesan: pPesan, pesanan: pOrd, bayar: pBayar, stok: pStok })[view](); badge(); };
+const paint = () => { $$('#period button').forEach(b => b.classList.toggle('on', b.dataset.p === period)); ({ ringkasan: pR, pengeluaran: pE, riwayat: pH, tren: pT, harga: () => {}, pesan: pPesan, pesanan: pOrd, bayar: pBayar, stok: pStok, hpp: pHpp })[view](); badge(); };
 
 function pR() {
   const { start, end } = range(), a = agg(start, end), n = a.days.length, f = r => r.tanggal >= start && r.tanggal <= end;
@@ -821,24 +929,35 @@ $('#view').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'gopes') { ofil = 'Menunggu'; return go('pesanan'); }
   if (b.id === 'gobay') { bfil = 'Sudah Bayar'; return go('bayar'); }
+  if (view === 'hpp') return hppClick(b);
   if (view === 'pesan' || view === 'pesanan' || view === 'bayar' || view === 'stok') return orderClick(b);
-  if (b.id === 'save') { if (await sub(b, 'api_addExpense', [{ kategori: $('#kat').value, keterangan: $('#ket').value, jumlah: $('#jml').value, tanggal: $('#tgl').value }], 'Pengeluaran tersimpan')) $('#ket').value = $('#jml').value = ''; }
-  else if (b.dataset.s !== undefined) { const n = b.dataset.s, q = a => document.querySelector(`input[${a}="${CSS.escape(n)}"]`); await sub(b, 'api_savePrice', [n, q('data-n').value, q('data-c').value], n + ' diperbarui'); }
+  if (b.id === 'save') { if (await sub(b, 'api_addExpense', [{ kategori: $('#kat').value, keterangan: $('#ket').value, jumlah: numOf($('#jml').value), tanggal: $('#tgl').value }], 'Pengeluaran tersimpan')) $('#ket').value = $('#jml').value = ''; }
+  else if (b.dataset.s !== undefined) { const n = b.dataset.s, q = a => document.querySelector(`input[${a}="${CSS.escape(n)}"]`); await sub(b, 'api_savePrice', [n, numOf(q('data-n').value), q('data-c').value], n + ' diperbarui'); }
   else if (b.dataset.p !== undefined) {
     if (!b.classList.contains('arm')) { b.classList.add('arm'); b.textContent = 'Yakin?'; setTimeout(() => { b.classList.remove('arm'); b.textContent = 'Hapus'; }, 3000); return; }
     const n = b.dataset.p; if (await sub(b, 'api_deleteProduct', [n], 'Rasa ' + n + ' dihapus')) go('harga');
   }
-  else if (b.id === 'addP') { const n = $('#nn').value.trim(); if (await sub(b, 'api_addProduct', [n, $('#nh').value, $('#nc').value], 'Rasa ' + n + ' ditambahkan')) go('harga'); }
+  else if (b.id === 'addP') { const n = $('#nn').value.trim(); if (await sub(b, 'api_addProduct', [n, numOf($('#nh').value), $('#nc').value], 'Rasa ' + n + ' ditambahkan')) go('harga'); }
   else if (b.classList.contains('del')) {
     if (!b.classList.contains('arm')) { b.classList.add('arm'); b.textContent = 'Yakin?'; setTimeout(() => { b.classList.remove('arm'); b.textContent = 'Hapus'; }, 3000); return; }
     b.disabled = true; try { S = await call('api_delete', b.dataset.j, b.dataset.id); saveS(); toast(b.dataset.l ? 'Dihapus dari Riwayat & Pesanan' : 'Transaksi dihapus'); paint(); } catch (er) { toast(er.message, 1); b.disabled = false; }
   }
 });
+$('#view').addEventListener('input', e => { // pemisah ribuan otomatis untuk semua kolom nominal (class rpi)
+  const t = e.target; if (t && t.classList && t.classList.contains('rpi')) fmtInp(t);
+});
+$('#view').addEventListener('input', e => { // HPP: hitung ulang langsung saat mengetik
+  const t = e.target; if (view !== 'hpp' || !HP || !t || !t.classList) return;
+  if (t.id === 'hml') HP.ml = numOf(t.value);
+  else if (t.dataset && t.dataset.f) { const r = HP.rows[Number(t.closest('tr').dataset.i)]; if (!r) return; r[t.dataset.f] = t.classList.contains('hq') ? decOf(t.value) : numOf(t.value); }
+  else return;
+  hpDirty = true; hppUpd();
+});
 $('#view').addEventListener('input', e => { if (view === 'riwayat') pH(); });
 $('#view').addEventListener('change', e => { const s = e.target.closest && e.target.closest('select[data-by]'); if (s) setBayar(s); });
 /* biaya lain-lain: simpan otomatis (debounce) tanpa menggambar ulang kartu saat mengetik */
 let bTimer = 0, bBusy = 0, bSeq = 0;
-const bRead = w => [...w.querySelectorAll('.bli')].map(r => ({ n: r.querySelector('.bn').value.trim(), v: Math.max(0, Math.round(Number(r.querySelector('.bv').value) || 0)) })).filter(x => x.v > 0).map(x => ({ n: x.n || 'Biaya lain-lain', v: x.v }));
+const bRead = w => [...w.querySelectorAll('.bli')].map(r => ({ n: r.querySelector('.bn').value.trim(), v: numOf(r.querySelector('.bv').value) })).filter(x => x.v > 0).map(x => ({ n: x.n || 'Biaya lain-lain', v: x.v }));
 const bApply = w => { const l = bRead(w), s = l.reduce((t, x) => t + x.v, 0); S.pesanan.forEach(r => { if ((r.grup || r.id) === w.dataset.g) { r.bl = l; r.biaya = s; } }); inval(); };
 function bTotal(w) { const t = w.closest('.od').querySelector('.otot'); if (t) t.textContent = rp(Number(w.dataset.sub) + bRead(w).reduce((s, x) => s + x.v, 0)); }
 function bSave(w, now) {
@@ -882,15 +1001,15 @@ $('#rf').onclick = () => refresh(true);
 async function refresh(manual) {
   if (pend && !manual) return; // jangan menimpa perubahan yang sedang disimpan
   const r = $('#rf'); r.classList.add('spin');
-  try { S = A.role === 'admin' ? await call('api_getData') : await call('pub_getData', qNama); saveS(); if (S.role && S.role !== A.role) { A.role = S.role; start(); } else paint(); if (A.role === 'admin' && (S.ver || 0) < 9) toast('Backend Apps Script belum versi terbaru. Deploy > Manage deployments > New version.', 1); else if (manual) toast('Data diperbarui'); } catch (e) { if (manual) toast(e.message, 1); }
+  try { S = A.role === 'admin' ? await call('api_getData') : await call('pub_getData', qNama); saveS(); if (S.role && S.role !== A.role) { A.role = S.role; start(); } else paint(); if (A.role === 'admin' && (S.ver || 0) < 10) toast('Backend Apps Script belum versi terbaru. Deploy > Manage deployments > New version.', 1); else if (manual) toast('Data diperbarui'); } catch (e) { if (manual) toast(e.message, 1); }
   r.classList.remove('spin');
 }
-const NAVL = { ringkasan: 'Ringkasan', pengeluaran: 'Biaya', riwayat: 'Riwayat', tren: 'Tren', harga: 'Harga', pesan: 'Pesan', pesanan: 'Pesanan', bayar: 'Status Pembayaran', stok: 'Stok' };
+const NAVL = { ringkasan: 'Ringkasan', pengeluaran: 'Biaya', riwayat: 'Riwayat', tren: 'Tren', harga: 'Harga', pesan: 'Pesan', pesanan: 'Pesanan', bayar: 'Status Pembayaran', stok: 'Stok', hpp: 'HPP &amp; Margin' };
 function start(bg) {
   const adm = A.role === 'admin';
   $('#nav').className = $('#app').className = adm ? 'adm' : ''; document.body.classList.toggle('adm', adm);
   $('#auth').hidden = true; $('#app').hidden = $('#nav').hidden = false; $('#who').textContent = adm ? A.user + ' · admin' : ''; $('#out').textContent = adm ? 'Keluar' : 'Admin';
-  const tabs = adm ? ['ringkasan', 'pengeluaran', 'riwayat', 'tren', 'harga', 'pesan', 'pesanan', 'bayar', 'stok'] : ['pesan', 'pesanan'];
+  const tabs = adm ? ['ringkasan', 'pengeluaran', 'riwayat', 'tren', 'harga', 'pesan', 'pesanan', 'bayar', 'stok', 'hpp'] : ['pesan', 'pesanan'];
   $('#nav').innerHTML = tabs.map(k => `<button data-v="${k}"><svg viewBox="0 0 24 24">${ICON[k]}</svg>${k === 'pesanan' && !adm ? 'Status Pesanan' : NAVL[k]}${k === 'pesanan' ? '<b class="bdg" id="bd-pesanan"></b>' : k === 'bayar' ? '<b class="bdg" id="bd-bayar"></b>' : ''}</button>`).join('');
   $$('#nav button').forEach(b => b.onclick = () => { if (b.dataset.v === 'pesan') editId = null; go(b.dataset.v); });
   ofil = adm ? 'Menunggu' : 'Semua'; bfil = 'Semua'; olim = blim = 100; editId = null;
